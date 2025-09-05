@@ -7,6 +7,7 @@ const getAssignedOrdersForDA = async (req, res) => {
   try {
     const result = await pool.query(`
       SELECT
+        dao.assigned_id,  -- ✅ Needed for correct ordering
         o.order_id,
         TO_CHAR(o.order_date, 'Mon DD YYYY') AS formatted_date,
         s.slot_details,
@@ -30,10 +31,10 @@ const getAssignedOrdersForDA = async (req, res) => {
       JOIN cust_slot_details s ON o.slot_id = s.slot_id
       JOIN cust_order_items oi ON o.order_id = oi.order_id
       WHERE dao.da_id = $1
-      GROUP BY o.order_id, s.slot_details, dao.order_status, u.name, u.phone,
+      GROUP BY dao.assigned_id, o.order_id, s.slot_details, dao.order_status, u.name, u.phone,
                a.address_line1, a.address_line2, a.city, a.state, a.pincode,
                o.payment_method, o.order_date
-      ORDER BY o.order_date DESC;
+      ORDER BY dao.assigned_id DESC;  -- ✅ Newest assignments first
     `, [da_id]);
 
     res.status(200).json({ orders: result.rows });
@@ -43,7 +44,7 @@ const getAssignedOrdersForDA = async (req, res) => {
   }
 };
 
-// GET full order details by ID
+// GET full order details by order_id
 const getOrderDetailsById = async (req, res) => {
   const { order_id } = req.params;
 
@@ -80,12 +81,10 @@ const getOrderDetailsById = async (req, res) => {
 };
 
 // PUT update order status
-// PUT update order status
 const updateOrderStatus = async (req, res) => {
   const { order_id } = req.params;
   let { status, remarks, delivered_at } = req.body;
 
-  // Fallback remarks if not provided
   const remarksToSave = remarks && remarks.trim() !== ''
     ? remarks
     : (status === 'delivered' ? 'Delivered successfully' : null);
@@ -129,7 +128,6 @@ const updateOrderStatus = async (req, res) => {
     res.status(500).json({ error: 'Server error', details: err.message });
   }
 };
-
 
 module.exports = {
   getAssignedOrdersForDA,
