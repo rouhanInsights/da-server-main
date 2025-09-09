@@ -1,15 +1,12 @@
+// controllers/authController.js
 const bcrypt = require('bcrypt');
 const { createUser, findUserByEmail } = require('../models/userModel');
-const cloudinary = require('../utils/cloudinary');
+// const cloudinary = require('../utils/cloudinary'); // 🔧 REMOVED
+const { uploadBuffer } = require('../utils/s3');       // 🆕 ADD
 
-const uploadToCloudinary = (fileBuffer) =>
-  new Promise((resolve, reject) => {
-    const stream = cloudinary.uploader.upload_stream(
-      { folder: 'delivery_agents' },
-      (error, result) => (error ? reject(error) : resolve(result))
-    );
-    stream.end(fileBuffer);
-  });
+function sanitizeFilename(name = 'govtid.jpg') {
+  return name.replace(/[^\w.\-]+/g, '_');
+}
 
 const registerUser = async (req, res) => {
   console.log('📥 Incoming Registration Request');
@@ -52,9 +49,14 @@ const registerUser = async (req, res) => {
       return res.status(409).json({ error: 'Email already registered' });
     }
 
-    console.log('⬆️ Uploading Govt ID to Cloudinary...');
-    const { secure_url } = await uploadToCloudinary(file.buffer);
-    console.log('✅ Cloudinary Upload Result:', secure_url);
+    // 🔧 REPLACED CLOUDINARY WITH S3
+    console.log('⬆️ Uploading Govt ID to S3 (Lightsail) ...');
+    const originalname = file.originalname || 'govtid.jpg';
+    const safeName = sanitizeFilename(originalname);
+    const key = `delivery-agent/${Date.now()}-${safeName}`;
+
+    const { url: publicUrl } = await uploadBuffer(file.buffer, key, file.mimetype || 'image/jpeg');
+    console.log('✅ S3 Upload URL:', publicUrl);
 
     console.log('🔑 Hashing password...');
     const passwordHash = await bcrypt.hash(password, 10);
@@ -66,8 +68,8 @@ const registerUser = async (req, res) => {
       phone,
       passwordHash,
       vehicle,
-      govtId,            // ✅ correct key expected by the model
-      upload_img: secure_url,
+      govtId,
+      upload_img: publicUrl, // 🔧 store S3 URL
     });
     console.log('✅ User created successfully with ID:', user.user_id);
 
