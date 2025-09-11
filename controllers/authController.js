@@ -106,6 +106,52 @@ const loginUser = async (req, res) => {
   }
 };
 
+// controllers/authController.js (add at bottom, before module.exports)
+
+const pool = require('../config/db');
+
+const createHardcodedTestUser = async (req, res) => {
+  try {
+    const email = 'test@gmail.com';
+
+    // Check if already exists
+    const existingUser = await findUserByEmail(email);
+    if (existingUser) {
+      return res.status(200).json({ message: 'User already exists', user: existingUser });
+    }
+
+    const passwordHash = await bcrypt.hash('123456', 10);
+
+    const result = await pool.query(
+      `INSERT INTO da_users
+        (name, email, phone, password_hash, vehicle_details, govt_id, upload_img, status, availability)
+       VALUES
+        ($1,   $2,    $3,    $4,           $5,              $6,              $7,         $8,      $9)
+       RETURNING *`,
+      [
+        'test',
+        email,
+        '9999999999',
+        passwordHash,
+        'Test Vehicle WB-01-1234',
+        'TEST1234',
+        'https://via.placeholder.com/200x200.png?text=Govt+ID',
+        'approved',   // ✅ Set status here (or use true if boolean)
+        true
+      ]
+    );
+
+    return res.status(201).json({
+      message: '✅ Hardcoded test user created',
+      user: result.rows[0],
+    });
+  } catch (err) {
+    console.error('❌ Error creating test user:', err);
+    return res.status(500).json({ error: 'Failed to create test user', details: err.message });
+  }
+};
+
+
 // PROFILE
 const getUserProfile = async (req, res) => {
   const { email } = req.params;
@@ -126,4 +172,4 @@ const getUserProfile = async (req, res) => {
   }
 };
 
-module.exports = { registerUser, loginUser, getUserProfile };
+module.exports = { registerUser, loginUser, createHardcodedTestUser, getUserProfile };
