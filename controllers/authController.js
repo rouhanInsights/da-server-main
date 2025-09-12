@@ -10,10 +10,10 @@ function sanitizeFilename(name = 'govtid.jpg') {
 
 const registerUser = async (req, res) => {
   console.log('📥 Incoming Registration Request');
-  console.log('➡️ BODY keys:', Object.keys(req.body || {}));
+  console.log('➡ BODY keys:', Object.keys(req.body || {}));
   const filesArr = req.files || (req.file ? [req.file] : []);
   console.log(
-    '➡️ FILES:',
+    '➡ FILES:',
     filesArr.map((f) => ({ field: f.fieldname, type: f.mimetype, size: f.size }))
   );
 
@@ -38,22 +38,22 @@ const registerUser = async (req, res) => {
   if (!govtId)   missing.push('govtId/govt_id');
   if (!file)     missing.push('upload_img');
   if (missing.length) {
-    return res.status(400).json({ error: `Missing required fields: ${missing.join(', ')}` });
+    return res.status(400).json({ error: Missing required fields: ${missing.join(', ')} });
   }
 
   try {
     console.log('🔍 Checking if user already exists for email:', email);
     const existingUser = await findUserByEmail(email);
     if (existingUser) {
-      console.warn('⚠️ Email already registered:', email);
+      console.warn('⚠ Email already registered:', email);
       return res.status(409).json({ error: 'Email already registered' });
     }
 
     // 🔧 REPLACED CLOUDINARY WITH S3
-    console.log('⬆️ Uploading Govt ID to S3 (Lightsail) ...');
+    console.log('⬆ Uploading Govt ID to S3 (Lightsail) ...');
     const originalname = file.originalname || 'govtid.jpg';
     const safeName = sanitizeFilename(originalname);
-    const key = `delivery-agent/${Date.now()}-${safeName}`;
+    const key = delivery-agent/${Date.now()}-${safeName};
 
     const { url: publicUrl } = await uploadBuffer(file.buffer, key, file.mimetype || 'image/jpeg');
     console.log('✅ S3 Upload URL:', publicUrl);
@@ -106,52 +106,6 @@ const loginUser = async (req, res) => {
   }
 };
 
-// controllers/authController.js (add at bottom, before module.exports)
-
-const pool = require('../config/db');
-
-const createHardcodedTestUser = async (req, res) => {
-  try {
-    const email = 'test@gmail.com';
-
-    // Check if already exists
-    const existingUser = await findUserByEmail(email);
-    if (existingUser) {
-      return res.status(200).json({ message: 'User already exists', user: existingUser });
-    }
-
-    const passwordHash = await bcrypt.hash('123456', 10);
-
-    const result = await pool.query(
-      `INSERT INTO da_users
-        (name, email, phone, password_hash, vehicle_details, govt_id, upload_img, status, availability)
-       VALUES
-        ($1,   $2,    $3,    $4,           $5,              $6,              $7,         $8,      $9)
-       RETURNING *`,
-      [
-        'test',
-        email,
-        '9999999999',
-        passwordHash,
-        'Test Vehicle WB-01-1234',
-        'TEST1234',
-        'https://via.placeholder.com/200x200.png?text=Govt+ID',
-        'approved',   // ✅ Set status here (or use true if boolean)
-        true
-      ]
-    );
-
-    return res.status(201).json({
-      message: '✅ Hardcoded test user created',
-      user: result.rows[0],
-    });
-  } catch (err) {
-    console.error('❌ Error creating test user:', err);
-    return res.status(500).json({ error: 'Failed to create test user', details: err.message });
-  }
-};
-
-
 // PROFILE
 const getUserProfile = async (req, res) => {
   const { email } = req.params;
@@ -172,4 +126,4 @@ const getUserProfile = async (req, res) => {
   }
 };
 
-module.exports = { registerUser, loginUser, createHardcodedTestUser, getUserProfile };
+module.exports = { registerUser, loginUser, getUserProfile };
