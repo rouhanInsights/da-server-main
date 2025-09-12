@@ -5,7 +5,6 @@ const router = express.Router();
 const {
   registerUser,
   loginUser,
-  createHardcodedTestUser,
   getUserProfile,
 } = require('../controllers/authController');
 
@@ -23,6 +22,5 @@ router.post(
 
 router.post('/login', loginUser);
 router.get('/profile/:email', getUserProfile);
-router.post('/register-test-user', createHardcodedTestUser);
 
 module.exports = router;
